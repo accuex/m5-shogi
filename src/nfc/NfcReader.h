@@ -57,7 +57,7 @@ struct TagUid {
     return out;
   }
 
-  // UID のコロンなし16進表記 (デバッグ用。SD stem は TagImageRegistry の #01〜10)
+  // UID のコロンなし16進表記 (デバッグ用。SD ID は AssetPaths の 3 桁番号)
   String toShortHex() const {
     String out;
     for (uint8_t i = 0; i < size; ++i) {

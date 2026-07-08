@@ -1,7 +1,7 @@
 #pragma once
 
 // TagImageEntry — NFC タグ UID と SD カード上のアセットを紐付けるレコード型。
-// SD ファイルは /cards/{stem}.png 等。成り面は {stem}.nari.* (AssetPaths.h)
+// SD ファイル ID: {mode}{slot} の 3 桁 (0xx=通常, 1xx=成り) — AssetPaths.h 参照
 
 #include <stdint.h>
 
@@ -14,9 +14,9 @@ struct TagImageEntry {
   const char* promotedNameJa; // 成り ON 時の日本語名
   uint8_t uid[7];             // NFC UID バイト列
   uint8_t uidSize;
-  const char* stem;           // SD ファイル名の番号 ("01"〜"10")
+  uint8_t slot;               // NFC 番号 1〜10 (SD ID の下 2 桁)
   bool isPromoteToggle;       // true = NULL 駒 (召喚せず成りモードをトグル)
-  bool strictNariAssets;      // true = 成り ON 時 .nari.* 必須 (フォールバック不可)
+  bool strictNariAssets;      // true = 成り ON 時 1xx 必須 (0xx へフォールバック不可)
 };
 
 }  // namespace game

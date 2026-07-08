@@ -1,7 +1,7 @@
 #pragma once
 
 // SdCardScreen — Core2 メイン LCD (320x240) に SD カードのカード画像を表示。
-// JPG を優先し、無ければ PNG。成りモード時は .nari.* を pickAssetPath で解決。
+// JPG を優先し、無ければ PNG。成りモード時は 1xx ID を解決。
 
 #include <Arduino.h>
 #include <M5Core2.h>
@@ -24,19 +24,18 @@ class SdCardScreen {
       return false;
     }
 
-    char basePath[game::kAssetPathBufferSize]{};
-    char nariPath[game::kAssetPathBufferSize]{};
+    char pathBuf[game::kAssetPathBufferSize]{};
     const bool strictNari = promoted && game::requiresStrictNariAssets(&entry);
 
-    const char* jpgPath = game::resolveEntryAssetPath(&entry, game::kJpgSuffix, promoted, strictNari,
-                                                      basePath, nariPath, sizeof(basePath));
+    const char* jpgPath = game::resolveSlotAssetPath(entry.slot, game::kJpgSuffix, promoted, strictNari,
+                                                     pathBuf, sizeof(pathBuf));
     if (jpgPath != nullptr && SD.exists(jpgPath)) {
       M5.Lcd.drawJpgFile(SD, jpgPath, 0, 0, 320, 240);
       return true;
     }
 
-    const char* pngPath = game::resolveEntryAssetPath(&entry, game::kPngSuffix, promoted, strictNari,
-                                                      basePath, nariPath, sizeof(basePath));
+    const char* pngPath = game::resolveSlotAssetPath(entry.slot, game::kPngSuffix, promoted, strictNari,
+                                                     pathBuf, sizeof(pathBuf));
     if (pngPath != nullptr && SD.exists(pngPath)) {
       M5.Lcd.drawPngFile(SD, pngPath, 0, 0, 320, 240);
       return true;
@@ -46,18 +45,18 @@ class SdCardScreen {
       showLoadError("NARI image missing");
       M5.Lcd.setTextSize(1);
       M5.Lcd.setCursor(16, 150);
-      game::buildCardAssetPath(entry.stem, game::kJpgSuffix, basePath, sizeof(basePath));
-      if (game::buildNariPath(basePath, nariPath, sizeof(nariPath))) {
-        M5.Lcd.println(nariPath);
-      }
+      game::buildSlotAssetPath(entry.slot, game::kAssetModeNari, game::kPngSuffix, pathBuf,
+                               sizeof(pathBuf));
+      M5.Lcd.println(pathBuf);
       return false;
     }
 
     showLoadError("Image not found on SD");
     M5.Lcd.setTextSize(1);
     M5.Lcd.setCursor(16, 150);
-    game::buildCardAssetPath(entry.stem, game::kJpgSuffix, basePath, sizeof(basePath));
-    M5.Lcd.println(basePath);
+    game::buildSlotAssetPath(entry.slot, game::kAssetModeNormal, game::kPngSuffix, pathBuf,
+                             sizeof(pathBuf));
+    M5.Lcd.println(pathBuf);
     return false;
   }
 

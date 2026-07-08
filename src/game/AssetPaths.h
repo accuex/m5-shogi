@@ -1,17 +1,20 @@
 #pragma once
 
-// AssetPaths — SD カード上の成り (.nari) アセットパス解決。
+// AssetPaths — SD カード上のアセット ID / パス解決。
 //
-// 成りモード ON 時、stem に .nari を挿入したファイル名を優先する。
-//   例: /cards/03.jpg → /cards/03.nari.jpg
+// 3 桁 ID = モード(百の位) × 100 + NFC 番号(01〜10)
+//   0xx … NORMAL (通常面)
+//   1xx … NARI   (成り面)
+//   2xx … 将来: かわいい系モード等
+//   7xx, 8xx, 9xx … 将来: コンボ用 (予約)
 //
-// strictNariAssets=true (#01〜09): .nari.* が無ければ nullptr (エラー表示)
-// strictNariAssets=false (#10 NULL): .nari.* が無ければ通常版にフォールバック
+// 例: NFC #02 + NARI → 102.png / 102.wav / 102.react.wav
+//     NFC #02 + NORMAL → 002.png 等
 
 #include <SD.h>
+#include <stdio.h>
+#include <stdint.h>
 #include <string.h>
-
-#include "TagImageTypes.h"
 
 namespace game {
 
@@ -23,77 +26,60 @@ constexpr const char* kPngSuffix = ".png";
 constexpr const char* kReactWavSuffix = ".react.wav";
 constexpr const char* kSummonWavSuffix = ".wav";
 
-// /cards/{stem}{suffix} を組み立てる (例: stem="03", suffix=".png" → /cards/03.png)
-inline void buildCardAssetPath(const char* stem, const char* suffix, char* out, size_t outSize) {
-  if (stem == nullptr || suffix == nullptr || out == nullptr || outSize == 0) {
+// 百の位 = アセットモード (将来拡張用)
+constexpr uint8_t kAssetModeNormal = 0;
+constexpr uint8_t kAssetModeNari = 1;
+
+// 3 桁 ID を文字列化 (mode=1, slot=2 → "102")
+inline void formatAssetId(uint8_t modePrefix, uint8_t slot, char* out, size_t outSize) {
+  if (out == nullptr || outSize == 0) {
     return;
   }
-  snprintf(out, outSize, "%s%s%s", kCardDir, stem, suffix);
+  snprintf(out, outSize, "%03u", static_cast<unsigned>(modePrefix) * 100U + slot);
 }
 
-// 通常パスの拡張子を .nari.* に変換する (scratch バッファに書き込む)
-inline bool buildNariPath(const char* basePath, char* out, size_t outSize) {
-  if (basePath == nullptr || out == nullptr || outSize == 0) {
-    return false;
+// /cards/{assetId}{suffix} を組み立てる (例: "102", ".png" → /cards/102.png)
+inline void buildCardAssetPath(const char* assetId, const char* suffix, char* out, size_t outSize) {
+  if (assetId == nullptr || suffix == nullptr || out == nullptr || outSize == 0) {
+    return;
   }
-
-  struct SuffixRule {
-    const char* suffix;
-    const char* nariSuffix;
-  };
-
-  constexpr SuffixRule kRules[] = {
-      {".react.wav", ".nari.react.wav"},
-      {".jpg", ".nari.jpg"},
-      {".png", ".nari.png"},
-      {".wav", ".nari.wav"},
-  };
-
-  const size_t baseLen = strlen(basePath);
-  for (const SuffixRule& rule : kRules) {
-    const size_t suffixLen = strlen(rule.suffix);
-    if (baseLen < suffixLen) {
-      continue;
-    }
-    if (strcmp(basePath + baseLen - suffixLen, rule.suffix) != 0) {
-      continue;
-    }
-    const size_t stemLen = baseLen - suffixLen;
-    snprintf(out, outSize, "%.*s%s", static_cast<int>(stemLen), basePath, rule.nariSuffix);
-    return true;
-  }
-  return false;
+  snprintf(out, outSize, "%s%s%s", kCardDir, assetId, suffix);
 }
 
-// 成りモードに応じて最適なアセットパスを返す
-inline const char* pickAssetPath(const char* basePath, bool promoted, bool strictNari, char* scratch,
-                                 size_t scratchSize) {
-  if (basePath == nullptr) {
+inline void buildSlotAssetPath(uint8_t slot, uint8_t modePrefix, const char* suffix, char* out,
+                               size_t outSize) {
+  if (out == nullptr || outSize == 0) {
+    return;
+  }
+  char assetId[8]{};
+  formatAssetId(modePrefix, slot, assetId, sizeof(assetId));
+  buildCardAssetPath(assetId, suffix, out, outSize);
+}
+
+// 成りモードに応じて SD 上のパスを解決する
+inline const char* resolveSlotAssetPath(uint8_t slot, const char* suffix, bool promoted,
+                                        bool strictPromoted, char* pathBuf, size_t bufSize) {
+  if (pathBuf == nullptr || bufSize == 0) {
     return nullptr;
   }
-  if (!promoted) {
-    return basePath;
-  }
-  // 成り ON: .nari.* を SD 上で探す
-  if (buildNariPath(basePath, scratch, scratchSize) && SD.exists(scratch)) {
-    return scratch;
-  }
-  if (strictNari) {
-    return nullptr;  // #01〜09 は成り版必須
-  }
-  return basePath;  // #10 NULL などは通常版にフォールバック
-}
 
-// stem から通常/成りパスを解決する
-inline const char* resolveEntryAssetPath(const TagImageEntry* entry, const char* suffix, bool promoted,
-                                         bool strictNari, char* baseBuf, char* nariBuf,
-                                         size_t bufSize) {
-  if (entry == nullptr || entry->stem == nullptr || baseBuf == nullptr || nariBuf == nullptr ||
-      bufSize == 0) {
+  const uint8_t mode = promoted ? kAssetModeNari : kAssetModeNormal;
+  buildSlotAssetPath(slot, mode, suffix, pathBuf, bufSize);
+  if (SD.exists(pathBuf)) {
+    return pathBuf;
+  }
+
+  if (promoted && !strictPromoted) {
+    buildSlotAssetPath(slot, kAssetModeNormal, suffix, pathBuf, bufSize);
+    if (SD.exists(pathBuf)) {
+      return pathBuf;
+    }
+  }
+
+  if (promoted && strictPromoted) {
     return nullptr;
   }
-  buildCardAssetPath(entry->stem, suffix, baseBuf, bufSize);
-  return pickAssetPath(baseBuf, promoted, strictNari, nariBuf, bufSize);
+  return pathBuf;
 }
 
 }  // namespace game

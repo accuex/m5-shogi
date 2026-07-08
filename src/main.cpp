@@ -118,21 +118,20 @@ nfc::TagUid renderedUid{};
 const game::TagImageEntry* renderedImage = nullptr;
 
 // タグ検出直後に再生する短い react SE のパスを解決する。
-// 個別ファイルが無ければ /cards/react.wav にフォールバック。
+// 優先順: 1xx.react.wav → 0xx.react.wav → /cards/react.wav
 const char* resolveReactWavPath(const game::TagImageEntry* entry) {
-  char basePath[game::kAssetPathBufferSize]{};
-  char nariPath[game::kAssetPathBufferSize]{};
+  static char pathBuf[game::kAssetPathBufferSize];
   const bool promoted = game::promotedMode();
-  const bool strictNari = promoted && game::requiresStrictNariAssets(entry);
-  if (entry != nullptr && entry->stem != nullptr) {
-    const char* reactPath = game::resolveEntryAssetPath(entry, game::kReactWavSuffix, promoted,
-                                                        strictNari, basePath, nariPath,
-                                                        sizeof(basePath));
+
+  if (entry != nullptr) {
+    const char* reactPath =
+        game::resolveSlotAssetPath(entry->slot, game::kReactWavSuffix, promoted,
+                                   /*strictPromoted=*/false, pathBuf, sizeof(pathBuf));
     if (reactPath != nullptr && SD.exists(reactPath)) {
       return reactPath;
     }
   }
-  if (!strictNari && SD.exists(game::kDefaultReactWavPath)) {
+  if (SD.exists(game::kDefaultReactWavPath)) {
     return game::kDefaultReactWavPath;
   }
   return nullptr;
@@ -196,21 +195,21 @@ void runSummonIntro(const nfc::TagUid& uid, const game::TagImageEntry* entry, co
 
 // 長い召喚 SE を再生。タッチでスキップ可能。
 void playSummonSound(const game::TagImageEntry* entry) {
-  if (!speakerReady || !sdReady || entry == nullptr || entry->stem == nullptr) {
+  if (!speakerReady || !sdReady || entry == nullptr) {
     return;
   }
-  char basePath[game::kAssetPathBufferSize]{};
-  char nariPath[game::kAssetPathBufferSize]{};
+  char pathBuf[game::kAssetPathBufferSize]{};
   const bool strictNari = game::promotedMode() && game::requiresStrictNariAssets(entry);
-  const char* summonPath = game::resolveEntryAssetPath(entry, game::kSummonWavSuffix,
-                                                       game::promotedMode(), strictNari, basePath,
-                                                       nariPath, sizeof(basePath));
+  const char* summonPath = game::resolveSlotAssetPath(entry->slot, game::kSummonWavSuffix,
+                                                       game::promotedMode(), strictNari, pathBuf,
+                                                       sizeof(pathBuf));
   if (summonPath == nullptr || !SD.exists(summonPath)) {
     if (strictNari) {
       diag::logLine("Summon WAV missing (NARI)\n");
     } else {
-      game::buildCardAssetPath(entry->stem, game::kSummonWavSuffix, basePath, sizeof(basePath));
-      diag::logf("Summon WAV missing: %s\n", basePath);
+      game::buildSlotAssetPath(entry->slot, game::kAssetModeNormal, game::kSummonWavSuffix, pathBuf,
+                               sizeof(pathBuf));
+      diag::logf("Summon WAV missing: %s\n", pathBuf);
     }
     return;
   }

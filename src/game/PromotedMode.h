@@ -1,7 +1,7 @@
 #pragma once
 
 // PromotedMode — NULL 駒 (#10) でトグルする「成りモード」フラグ。
-// ON の間、#01〜09 の召喚は .nari.* アセットと成り名を使用する。
+// ON の間、#01〜09 の召喚は 1xx アセット ID と成り名を使用する。
 // RAM 上の volatile な状態 (再起動で NORMAL に戻る)。
 
 namespace game {

@@ -64,7 +64,7 @@ flowchart TB
 
   subgraph game["game/"]
     REG["TagImageRegistry\nUID → アセット"]
-    PATH["AssetPaths\n.nari.* 解決"]
+    PATH["AssetPaths\n3桁 ID 解決"]
     PROMO["PromotedMode\n成り ON/OFF"]
     FUTURE["Combo* / PieceRegistry\n[将来]"]
   end
@@ -127,7 +127,7 @@ sequenceDiagram
   Note over OLED: 収束→スキャン→フラッシュ→バースト
   Main->>OLED: releaseBus()
 
-  Main->>Reg: pickAssetPath (成り時 .nari.*)
+  Main->>Reg: resolveEntryAssetPath (成り時 1xx)
   Main->>LCD: showCard()
   LCD->>SD: drawJpgFile / drawPngFile
 
@@ -336,46 +336,47 @@ Unit RFID2 1 個構成では **同時 3 駒の安定認識は非推奨**。連�
 キャラ定義は **`src/game/characters.inc`** を編集する（1行 = 1キャラ）。
 
 ```cpp
-CHAR("03", "ROOK FALCON", "ルークファルコン", "DRAGON ROOK", "龍",
+CHAR(3, "ROOK FALCON", "ルークファルコン", "DRAGON ROOK", "龍",
      0x04, 0x54, 0x47, 0x82, 0x7E, 0x24, 0x91, false, true)
 ```
 
-- `stem`（例 `"03"`）から SD パスは自動生成: `/cards/03.png`, `/cards/03.nari.png` 等
+- `slot`（例 `3` = NFC #03）から SD ファイル ID は自動生成
 - PNG/WAV を差し替えるときは **SD 上のファイルだけ** 入れ替えれば OK（コード変更不要）
-- 枠番号・UID・表示名を変えるときだけ `characters.inc` を編集
+- NFC 番号・UID・表示名を変えるときだけ `characters.inc` を編集
 
 ### SD カード（`/cards/`）
 
-各キャラごとに **stem = #01〜10 の2桁番号**（`characters.inc` の第1引数）:
+ファイル名は **3 桁 ID** = `モード × 100 + NFC番号(01〜10)`:
 
-| ファイル                   | 用途                               |
-| -------------------------- | ---------------------------------- |
-| `{stem}.react.wav`         | 検出直後の短いSE（0.2〜0.5秒推奨） |
-| `{stem}.jpg` または `.png` | 召喚カード画像                     |
-| `{stem}.wav`               | 長い召喚SE                         |
+| 百の位 | モード | 例 (NFC #03) |
+| ------ | ------ | ------------ |
+| 0      | NORMAL | `003.png`    |
+| 1      | NARI   | `103.png`    |
+| 2      | (将来) かわいい系等 | `203.png` |
+| 7〜9   | (将来) コンボ用 (予約) | — |
 
-**成りモード（NULL駒でトグル ON）:** 同じ stem に `.nari` を挿入。
+| ファイル              | 用途                               |
+| --------------------- | ---------------------------------- |
+| `{id}.react.wav`      | 検出直後の短いSE（0.2〜0.5秒推奨） |
+| `{id}.jpg` または `.png` | 召喚カード画像                  |
+| `{id}.wav`            | 長い召喚SE                         |
 
-- **成りあり駒**（#01〜09）: `.nari.*` のみ使用。**無ければ通常版にはフォールバックしない**（エラー表示）
+**成りモード（NULL駒でトグル ON）:** ID の百の位が `1`（1xx）。
 
-| ファイル                        | 用途           |
-| ------------------------------- | -------------- |
-| `{stem}.nari.jpg` / `.nari.png` | 成りカード画像 |
-| `{stem}.nari.react.wav`         | 成りリアクト   |
-| `{stem}.nari.wav`               | 成り召喚SE     |
+- **成りあり駒**（#01〜09）: `1xx.*` のみ使用。**無ければ 0xx にはフォールバックしない**（エラー表示）
 
 例（飛 #03）:
 
 ```
-03.jpg
-03.nari.jpg
-03.react.wav
-03.nari.react.wav
-03.wav
-03.nari.wav
+003.png
+103.png
+003.react.wav
+103.react.wav
+003.wav
+103.wav
 ```
 
-#01〜09 は成り ON 時 `.nari.*` 必須（王・玉・金のネタ成りも同様）。
+#01〜09 は成り ON 時 `1xx.*` 必須（王・玉・金のネタ成りも同様）。
 
 共通: `/cards/react.wav`（個別 react が無いときのフォールバック）
 
@@ -394,7 +395,7 @@ ffmpeg -i input.wav -vn -ac 1 -ar 44100 -acodec pcm_s16le output.wav
 ```
 src/game/
 ├── TagImageRegistry.h  # 10キャラ単体召喚（UID → 画像/SE）
-├── AssetPaths.h        # 成り .nari.* パス解決
+├── AssetPaths.h        # 3桁 ID (0xx/1xx) パス解決
 ├── PromotedMode.h      # 成りトグル状態
 ├── PieceRegistry.h     # [将来] 駒種
 ├── ComboBuffer.h       # [将来] 3スロット FIFO
@@ -406,30 +407,30 @@ src/game/
 
 ## 駒ID（収集中 / 10枠）
 
-| #   | 名前         | UID                    | SD stem | 駒               |
-| --- | ------------ | ---------------------- | ------- | ---------------- |
-| 01  | KING RABBIT  | `04:54:3E:82:7E:24:91` | `01`    | 王               |
-| 02  | JEWEL RABBIT | `04:54:3F:82:7E:24:91` | `02`    | 玉               |
-| 03  | ROOK FALCON  | `04:54:47:82:7E:24:91` | `03`    | 飛               |
-| 04  | BISHOP OWL   | `04:54:46:82:7E:24:91` | `04`    | 角               |
-| 05  | GOLD LION    | `04:54:45:82:7E:24:91` | `05`    | 金               |
-| 06  | SILVER FOX   | `04:54:44:82:7E:24:91` | `06`    | 銀               |
-| 07  | KNIGHT STAG  | `04:54:43:82:7E:24:91` | `07`    | 桂               |
-| 08  | LANCE WOLF   | `04:54:42:82:7E:24:91` | `08`    | 香               |
-| 09  | PAWN MOUSE   | `04:54:41:82:7E:24:91` | `09`    | 歩               |
-| 10  | PROMOTE MODE | `04:54:40:82:7E:24:91` | `10`    | NULL(成りトグル) |
+| #   | 名前         | UID                    | SD ID (NORMAL / NARI) | 駒               |
+| --- | ------------ | ---------------------- | --------------------- | ---------------- |
+| 01  | KING RABBIT  | `04:54:3E:82:7E:24:91` | `001` / `101`         | 王               |
+| 02  | JEWEL RABBIT | `04:54:3F:82:7E:24:91` | `002` / `102`         | 玉               |
+| 03  | ROOK FALCON  | `04:54:47:82:7E:24:91` | `003` / `103`         | 飛               |
+| 04  | BISHOP OWL   | `04:54:46:82:7E:24:91` | `004` / `104`         | 角               |
+| 05  | GOLD LION    | `04:54:45:82:7E:24:91` | `005` / `105`         | 金               |
+| 06  | SILVER FOX   | `04:54:44:82:7E:24:91` | `006` / `106`         | 銀               |
+| 07  | KNIGHT STAG  | `04:54:43:82:7E:24:91` | `007` / `107`         | 桂               |
+| 08  | LANCE WOLF   | `04:54:42:82:7E:24:91` | `008` / `108`         | 香               |
+| 09  | PAWN MOUSE   | `04:54:41:82:7E:24:91` | `009` / `109`         | 歩               |
+| 10  | PROMOTE MODE | `04:54:40:82:7E:24:91` | `010` / `110`         | NULL(成りトグル) |
 
-| #   | 名前         | UID                    | SD stem   | 駒（成り）       |
-| --- | ------------ | ---------------------- | --------- | ---------------- |
-| 01  | FAKE TANUKI  | `04:54:3E:82:7E:24:91` | `01.nari` | 王 (ネタ)        |
-| 02  | ERROR KAPPA  | `04:54:3F:82:7E:24:91` | `02.nari` | 玉 (ネタ)        |
-| 03  | DRAGON ROOK  | `04:54:47:82:7E:24:91` | `03.nari` | 龍               |
-| 04  | ARCANE HORSE | `04:54:46:82:7E:24:91` | `04.nari` | 馬               |
-| 05  | GOLD SLIME   | `04:54:45:82:7E:24:91` | `05.nari` | 金（ネタ）       |
-| 06  | GILDED FOX   | `04:54:44:82:7E:24:91` | `06.nari` | 成銀             |
-| 07  | GILDED STAG  | `04:54:43:82:7E:24:91` | `07.nari` | 成桂             |
-| 08  | GILDED WOLF  | `04:54:42:82:7E:24:91` | `08.nari` | 成香             |
-| 09  | GOLDEN MOUSE | `04:54:41:82:7E:24:91` | `09.nari` | と金             |
-| 10  | PROMOTE MODE | `04:54:40:82:7E:24:91` | `10`      | NULL(成りトグル) |
+| #   | 名前         | UID                    | SD ID (NARI) | 駒（成り）       |
+| --- | ------------ | ---------------------- | ------------ | ---------------- |
+| 01  | FAKE TANUKI  | `04:54:3E:82:7E:24:91` | `101`        | 王 (ネタ)        |
+| 02  | ERROR KAPPA  | `04:54:3F:82:7E:24:91` | `102`        | 玉 (ネタ)        |
+| 03  | DRAGON ROOK  | `04:54:47:82:7E:24:91` | `103`        | 龍               |
+| 04  | ARCANE HORSE | `04:54:46:82:7E:24:91` | `104`        | 馬               |
+| 05  | GOLD SLIME   | `04:54:45:82:7E:24:91` | `105`        | 金（ネタ）       |
+| 06  | GILDED FOX   | `04:54:44:82:7E:24:91` | `106`        | 成銀             |
+| 07  | GILDED STAG  | `04:54:43:82:7E:24:91` | `107`        | 成桂             |
+| 08  | GILDED WOLF  | `04:54:42:82:7E:24:91` | `108`        | 成香             |
+| 09  | GOLDEN MOUSE | `04:54:41:82:7E:24:91` | `109`        | と金             |
+| 10  | PROMOTE MODE | `04:54:40:82:7E:24:91` | `110`        | NULL(成りトグル) |
 
 登録済み: `src/game/TagImageRegistry.h`（10 UID）。NULL (#10) で成りトグル、`PromotedMode.h` + Glass OLED に `NARI ON` / `NORMAL` 表示。

@@ -14,7 +14,7 @@ constexpr size_t kSoloSummonSlotCount = 10;
 
 constexpr const char* kDefaultReactWavPath = "/cards/react.wav";
 
-#define CHAR(stem, nameEn, nameJa, promotedEn, promotedJa, u0, u1, u2, u3, u4, u5, u6, toggle, \
+#define CHAR(slot, nameEn, nameJa, promotedEn, promotedJa, u0, u1, u2, u3, u4, u5, u6, toggle, \
             strict)                                                                            \
   {nameEn,                                                                                       \
    nameJa,                                                                                       \
@@ -22,12 +22,12 @@ constexpr const char* kDefaultReactWavPath = "/cards/react.wav";
    promotedJa,                                                                                   \
    {u0, u1, u2, u3, u4, u5, u6},                                                                 \
    7,                                                                                            \
-   stem,                                                                                         \
+   static_cast<uint8_t>(slot),                                                                   \
    toggle,                                                                                       \
    strict},
 
-#define CHAR_TOGGLE(stem, nameEn, nameJa, u0, u1, u2, u3, u4, u5, u6) \
-  CHAR(stem, nameEn, nameJa, nullptr, nullptr, u0, u1, u2, u3, u4, u5, u6, true, false)
+#define CHAR_TOGGLE(slot, nameEn, nameJa, u0, u1, u2, u3, u4, u5, u6) \
+  CHAR(slot, nameEn, nameJa, nullptr, nullptr, u0, u1, u2, u3, u4, u5, u6, true, false)
 
 constexpr TagImageEntry kTagImageTable[] = {
 #include "characters.inc"
