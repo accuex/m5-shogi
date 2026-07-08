@@ -1,0 +1,6 @@
+CompileFlags:
+  CompilationDatabase: .vscode
+Diagnostics:
+  Suppress:
+    - pp_file_not_found
+    - ovl_no_viable_member_function_in_call

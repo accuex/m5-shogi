@@ -1,0 +1,57 @@
+#pragma once
+
+#include <esp_attr.h>
+
+#undef IRAM_ATTR
+#define IRAM_ATTR
+
+#undef DRAM_ATTR
+#define DRAM_ATTR
+
+#undef IRAM_DATA_ATTR
+#define IRAM_DATA_ATTR
+
+#undef IRAM_BSS_ATTR
+#define IRAM_BSS_ATTR
+
+#undef COREDUMP_IRAM_DATA_ATTR
+#define COREDUMP_IRAM_DATA_ATTR
+
+#undef RTC_IRAM_ATTR
+#define RTC_IRAM_ATTR
+
+#undef EXT_RAM_ATTR
+#define EXT_RAM_ATTR
+
+#undef RTC_DATA_ATTR
+#define RTC_DATA_ATTR
+
+#undef RTC_RODATA_ATTR
+#define RTC_RODATA_ATTR
+
+#undef RTC_SLOW_ATTR
+#define RTC_SLOW_ATTR
+
+#undef RTC_FAST_ATTR
+#define RTC_FAST_ATTR
+
+#undef __NOINIT_ATTR
+#define __NOINIT_ATTR
+
+#undef EXT_RAM_NOINIT_ATTR
+#define EXT_RAM_NOINIT_ATTR
+
+#undef RTC_NOINIT_ATTR
+#define RTC_NOINIT_ATTR
+
+#undef COREDUMP_DRAM_ATTR
+#define COREDUMP_DRAM_ATTR
+
+#undef COREDUMP_RTC_DATA_ATTR
+#define COREDUMP_RTC_DATA_ATTR
+
+#undef COREDUMP_RTC_FAST_ATTR
+#define COREDUMP_RTC_FAST_ATTR
+
+#undef DMA_ATTR
+#define DMA_ATTR
